@@ -19,7 +19,7 @@ SmartCustomerService is a Retrieval-Augmented Generation (RAG) powered GenAI app
 
 ### Prerequisites
 
-- Python 3.8 or higher
+- Python 3.10 or higher
 - Node.js 14 or higher
 - npm or yarn package manager
 - [Ollama](https://ollama.com/) installed for local deployment of LLM and embedding models
@@ -68,6 +68,16 @@ SmartCustomerService is a Retrieval-Augmented Generation (RAG) powered GenAI app
      source env/bin/activate  # On Windows, use 'env\Scripts\activate'
      ```
 
+   - Create a `.env` file in the repo root:
+
+     ```bash
+     cp .env.example .env
+     ```
+
+     Set `ADMIN_PASSWORD` and `JWT_SECRET` to real values before starting the API. Keep
+     `EMB_CONFIG_LIST` pointed at `http://localhost:11434` and `CONFIG_LIST` pointed at
+     `http://localhost:11434/v1`.
+
    - Install the required dependencies:
 
      ```bash
@@ -82,12 +92,20 @@ SmartCustomerService is a Retrieval-Augmented Generation (RAG) powered GenAI app
 
      The backend API will be accessible at `http://127.0.0.1:8000`.
 
+   - Verify the backend before opening the frontend:
+
+     ```bash
+     curl http://127.0.0.1:8000/health
+     ```
+
+     You should get a JSON response with `activeSessions` and `lastActivityTs`.
+
 4. **Frontend Setup**:
 
    - Navigate to the frontend directory:
 
      ```bash
-     cd ../frontend
+     cd smart-customer-service
      ```
 
    - Install the required dependencies:

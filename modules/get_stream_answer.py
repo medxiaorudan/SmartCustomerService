@@ -1,16 +1,9 @@
-import json
-import os
-from typing import Generator
-
 from langchain_community.vectorstores import FAISS
 from langchain_core.documents import Document
 from openai import OpenAI
-from dotenv import load_dotenv
 
+from config import CONFIG_LIST
 from util import create_ensemble_retriever
-
-load_dotenv()
-deepseek_config_list = json.loads(os.getenv("CONFIG_LIST"))
 
 
 def stream_answer(question, document, faiss_vectorstore):
@@ -19,14 +12,12 @@ def stream_answer(question, document, faiss_vectorstore):
 
 
 def get_answer(question: str, docs_list: list[Document], faiss_vectorstore: FAISS):
-    # Load configuration from environment
     retriever = create_ensemble_retriever(docs_list, faiss_vectorstore)
     chunks = retriever.invoke(question)
     information = "\n".join([chunk.page_content for chunk in chunks])
-    # Initialize OpenAI client with Ollama configuration
     client = OpenAI(
-        base_url=deepseek_config_list[0]["base_url"],
-        api_key="ollama"  # API key not typically required for local Ollama
+        base_url=CONFIG_LIST[0]["base_url"],
+        api_key="ollama"
     )
     if information:
         messages = [
@@ -50,9 +41,8 @@ def get_answer(question: str, docs_list: list[Document], faiss_vectorstore: FAIS
                 "content": f"Question: {question}"
             }
         ]
-    # Create streaming response
     stream = client.chat.completions.create(
-        model=deepseek_config_list[0]["model"],
+        model=CONFIG_LIST[0]["model"],
         messages=messages,
         stream=True,
         temperature=0.7,
@@ -61,12 +51,10 @@ def get_answer(question: str, docs_list: list[Document], faiss_vectorstore: FAIS
 
     answer_content = ""
     for chunk in stream:
-        if "choices" in chunk and chunk.choices:
-            delta = chunk.choices[0].get("delta", {})
-            content = delta.get("content")
+        if chunk.choices:
+            content = chunk.choices[0].delta.content
             if content:
                 answer_content += content
                 yield content
                 print(content, end="", flush=True)
-
 

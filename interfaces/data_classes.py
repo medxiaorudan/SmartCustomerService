@@ -1,5 +1,5 @@
 from pydantic import BaseModel
-from scipy.constants import blob
+from pydantic import Field
 
 
 class GitBlob(BaseModel):
@@ -16,7 +16,7 @@ class ApiAdminLogIn(BaseModel):
 class ApiAdminPayloads(BaseModel):
     company_name: str
     urls: list[str]
-    files: list[bytes] = []
+    files: list[bytes] = Field(default_factory=list)
 
 
 class ApiEntryMemory(BaseModel):
@@ -26,4 +26,4 @@ class ApiEntryMemory(BaseModel):
 class ApiUserPayloads(BaseModel):
     company_name: str = ""
     qa_history: list[ApiEntryMemory]
-    answer: ApiEntryMemory = None
+    answer: ApiEntryMemory | None = None

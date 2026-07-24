@@ -1,29 +1,19 @@
 import json
-import os
+from pathlib import Path
 
 from fastapi.encoders import jsonable_encoder
 from langchain_core.documents import Document
-from langchain_text_splitters import CharacterTextSplitter
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
-from typing import List, Optional, Tuple
+from typing import List, Optional
 from langchain.retrievers import EnsembleRetriever
+from langchain_community.embeddings import OllamaEmbeddings
 from langchain_community.retrievers import BM25Retriever
 from langchain_community.vectorstores import FAISS
-from langchain_community.embeddings import OllamaEmbeddings
-from dotenv import load_dotenv
 
-load_dotenv()
-emb_config_list = json.loads(os.getenv("EMB_CONFIG_LIST"))
+from config import EMB_CONFIG_LIST
 
 
-# def text_to_chunks(text: str) -> list[Document]:
-#     text_splitter = CharacterTextSplitter(
-#         separator="\n\n",
-#         chunk_size=200,
-#         chunk_overlap=10
-#     )
-#     return text_splitter.create_documents([text])
 def text_to_chunks(text: str,
                      chunk_size: int = 200,
                      chunk_overlap: int = 20) -> list[Document]:
@@ -54,14 +44,11 @@ def create_ensemble_retriever(
     Returns:
         Initialized EnsembleRetriever
     """
-    # Initialize BM25 retriever
     bm25_retriever = BM25Retriever.from_documents(doc_list)
     bm25_retriever.k = bm25_k
 
-    # Initialize FAISS vector store
     faiss_retriever = faiss_vectorstore.as_retriever(search_kwargs={"k": faiss_k})
 
-    # Set default weights if not provided
     if weights is None:
         weights = [0.2, 0.8]
 
@@ -71,33 +58,35 @@ def create_ensemble_retriever(
     )
 
 
-def load_source_cache(path: os.PathLike):
-    try:
-        with open(f"{path}/vector_store", "rb") as file:
-            # Use the same local embedding model for deserialization
-            vector_store = FAISS.deserialize_from_bytes(
-                file.read(),
-                OllamaEmbeddings(base_url=emb_config_list[0]["base_url"],
-                                 model=emb_config_list[0]["model"])
-            )
-        with open(f"{path}/text_documents.json", 'r') as file:
-            data = json.load(file)
-            text_documents = [Document(**doc) for doc in data]
+def load_source_cache(path: Path):
+    vector_store_path = path / "vector_store"
+    documents_path = path / "text_documents.json"
 
-        print("Loaded from storage")
-        return vector_store, text_documents
+    if not vector_store_path.exists() or not documents_path.exists():
+        raise FileNotFoundError(f"No saved company data found for {path.name}")
 
-    except Exception as e:
-        print(f"No cache/invalid cache found: {e}")
+    with vector_store_path.open("rb") as file:
+        vector_store = FAISS.deserialize_from_bytes(
+            file.read(),
+            OllamaEmbeddings(
+                base_url=EMB_CONFIG_LIST[0]["base_url"],
+                model=EMB_CONFIG_LIST[0]["model"],
+            ),
+        )
+    with documents_path.open("r", encoding="utf-8") as file:
+        data = json.load(file)
+        text_documents = [Document(**doc) for doc in data]
+
+    print("Loaded from storage")
+    return vector_store, text_documents
 
 
-# save_source remains the same
 def save_source(vector_store, text_documents, path):
-    os.makedirs(path, exist_ok=True)
+    path.mkdir(parents=True, exist_ok=True)
 
-    with open(f"{path}/vector_store", "wb") as file:
+    with (path / "vector_store").open("wb") as file:
         file.write(vector_store.serialize_to_bytes())
 
-    with open(f"{path}/text_documents.json", "w") as file:
+    with (path / "text_documents.json").open("w", encoding="utf-8") as file:
         json_string = json.dumps(jsonable_encoder(text_documents), indent=4)
         file.write(json_string)
