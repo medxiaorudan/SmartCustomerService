@@ -51,11 +51,12 @@ def qa_stream_function(qa_init: ApiUserPayloads):
     if len(qa_init.qa_history) == 0:
         raise HTTPException(status_code=400, detail=f"Provide a question")
     init_question = "\n\n#########################\n\n".join(
-        [f"{messages.user}\n{messages.response}" for messages in qa_init.qa_history])
+        [f"{messages.user}\n{messages.message}" for messages in qa_init.qa_history])
 
+    # Emit a first event before retrieval/model work so upstream proxies do not timeout.
+    yield create_json_response("thinking")
     vector_store, text_documents = load_source_cache(Path(f"./data/{qa_init.company_name}"))
     for chunk in stream_answer(init_question, text_documents, vector_store):
-        # Format as proper NDJSON
         yield create_json_response("streaming", chunk)
 
     yield create_json_response("complete")

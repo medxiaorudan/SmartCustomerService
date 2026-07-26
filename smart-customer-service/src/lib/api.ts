@@ -47,7 +47,8 @@ export async function uploadUrls(companyName: string, urls: string[]) {
 
 export interface Message {
   user: string;
-  message: string
+  message: string;
+  timestamp?: string;
 }
 
 export interface ChatResponseType {
@@ -76,6 +77,54 @@ export async function sendMessage(companyName: string, message: string, username
 
   } catch (e) {
     console.error("Failed to send message", e);
+    throw e;
   }
 
+}
+
+export async function sendMessageStream(
+  companyName: string,
+  message: string,
+  username: string,
+  onChunk: (text: string) => void,
+): Promise<void> {
+  const response = await fetch(`${API_PATH}/user/chat_stream`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      company_name: companyName,
+      qa_history: [{ user: username, message }],
+    }),
+  });
+
+  if (!response.ok) throw new Error(`Failed to send message: ${response.status}`);
+  if (!response.body) throw new Error("Streaming not supported by this browser");
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop() ?? "";
+
+    for (const line of lines) {
+      if (!line.trim()) continue;
+
+      let event: { status?: string; data?: string };
+      try {
+        event = JSON.parse(line);
+      } catch {
+        continue;
+      }
+
+      if (event.status === "streaming" && event.data) {
+        onChunk(event.data);
+      }
+    }
+  }
 }

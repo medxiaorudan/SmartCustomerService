@@ -1,7 +1,6 @@
 import logging
 import os
 from pathlib import Path
-from types import SimpleNamespace
 
 import jwt
 import datetime
@@ -100,15 +99,6 @@ def verify_token(request):
     except InvalidTokenError as e:
         print(f"Invalid Token Error: {e}")
         raise HTTPException(status_code=401, detail="Invalid token")
-
-
-@app.post("/get_token_test", tags=["JWT Token Test"])
-async def get_token_test(login_information: ApiAdminLogIn):
-    token = get_and_verify_token(login_information.password)
-    dict_request = {"headers": {"Authorization": "Bearer " + token}}
-    request = SimpleNamespace(**dict_request)
-    verify_token(request)
-
 
 @app.post("/get_token", tags=["Get Token"])
 async def get_token(login_information: ApiAdminLogIn):

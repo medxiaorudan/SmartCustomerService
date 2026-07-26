@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { useParams } from "next/navigation";
-import { Message, sendMessage } from "@/lib/api";
+import { Message, sendMessageStream } from "@/lib/api";
 
 export default function User() {
   const { companyName } = useParams();
@@ -48,19 +48,25 @@ export default function User() {
         timestamp: new Date().toISOString()
       };
       setQAHistory(prev => [...prev, userMessage]);
-
-      // Send to API
-      const result = await sendMessage(companyName as string, message, "User");
-
-      // Add bot response
-      const botMessage = {
-        user: companyName as string,
-        message: result.answer.message,
-        timestamp: new Date().toISOString()
-      };
-      setQAHistory(prev => [...prev, botMessage]);
-
       setMessage("");
+
+      setQAHistory(prev => [
+        ...prev,
+        {
+          user: companyName as string,
+          message: "",
+          timestamp: new Date().toISOString()
+        }
+      ]);
+
+      await sendMessageStream(companyName as string, message, "User", (chunk) => {
+        setQAHistory(prev => {
+          const next = [...prev];
+          const last = next[next.length - 1];
+          next[next.length - 1] = { ...last, message: last.message + chunk };
+          return next;
+        });
+      });
     } catch (error) {
       console.error(error);
       setFeedback("Failed to send message. Please try again.");
