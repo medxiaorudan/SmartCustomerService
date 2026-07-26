@@ -1,23 +1,15 @@
-import json
-import os
-
-import autogen
 from langchain_community.vectorstores import FAISS
 from langchain_core.documents import Document
 from openai import OpenAI
 
+from config import CONFIG_LIST
 from util import create_ensemble_retriever
-from dotenv import load_dotenv
-
-load_dotenv()
-deepseek_config_list = json.loads(os.getenv("CONFIG_LIST"))
 
 
 def get_init_answer(question: str, docs_list: list[Document] = None, faiss_vectorstore: FAISS = None) -> str:
-    """Generates an answer using AutoGen based on input text (regulatory framework + user question)."""
     client = OpenAI(
-        base_url=deepseek_config_list[0]["base_url"],
-        api_key="ollama"  # API key not typically required for local Ollama
+        base_url=CONFIG_LIST[0]["base_url"],
+        api_key="ollama"
     )
 
     messages = [
@@ -46,7 +38,7 @@ def get_init_answer(question: str, docs_list: list[Document] = None, faiss_vecto
                 }
             ]
     llm_answer = client.chat.completions.create(
-        model=deepseek_config_list[0]["model"],
+        model=CONFIG_LIST[0]["model"],
         messages=messages,
         temperature=0.7,
         max_tokens=1000

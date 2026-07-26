@@ -81,24 +81,3 @@ def get_data(files: List[bytes], urls: List[str]) -> str:
             print(f"Error processing URL {url}: {e}")
 
     return '\n\n'.join(extracted_text)
-
-
-if __name__ == '__main__':
-    from util import load_source_cache, save_source, text_to_chunks
-    from langchain_community.embeddings import OllamaEmbeddings
-    from langchain_community.vectorstores import FAISS
-    from dotenv import load_dotenv
-    import json
-    import os
-    from pathlib import Path
-
-    load_dotenv()
-    emb_config_list = json.loads(os.getenv("EMB_CONFIG_LIST"))
-
-    text=get_data([], urls=["http://tendium.ai/en/"])
-    text_documents = text_to_chunks(text)
-    faiss_vectorstore = FAISS.from_documents(text_documents,
-                                             OllamaEmbeddings(base_url=emb_config_list[0]["base_url"],
-                                                              model=emb_config_list[0]["model"]))
-    save_path = Path("../data")
-    save_source(faiss_vectorstore, text_documents, save_path, "tendium")
